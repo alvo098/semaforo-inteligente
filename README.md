@@ -62,7 +62,9 @@ nodered/                         Dockerfile e data/flows.json (fluxo que grava n
 sql/                             schema.sql e consultas.sql
 thingsboard/                     exports do dashboard, perfil (alarmes) e rule chain
 docs/                            ligações, protocolos, configuração do ThingsBoard, roteiro do vídeo
+scripts/configurar_thingsboard.py  configura o ThingsBoard inteiro e grava o token no secrets.h
 scripts/testar_sem_esp32.sh      envia telemetria falsa para testar a plataforma
+CLAUDE.md                        contexto e instruções para quem usa o Claude Code no projeto
 docker-compose.yml               ThingsBoard + Node-RED
 ```
 
@@ -79,8 +81,14 @@ docker compose up -d --build
 - ThingsBoard: http://localhost:8080 — `tenant@thingsboard.org` / `tenant` (a 1ª subida demora alguns minutos)
 - Node-RED: http://localhost:1880 — o fluxo e as tabelas já vêm prontos
 
-Siga [`docs/thingsboard.md`](docs/thingsboard.md) para criar o device, os alarmes, o repasse ao Node-RED e o
-dashboard (ou importe os arquivos da pasta `thingsboard/`). Para testar sem a placa:
+Configure o ThingsBoard com um comando (cria perfil com alarmes, device, repasse ao Node-RED e dashboard, e
+grava o token e o IP no `secrets.h`; pode rodar de novo sem problema):
+
+```bash
+python scripts/configurar_thingsboard.py --ip <IP do notebook no hotspot>
+```
+
+O passo a passo manual está em [`docs/thingsboard.md`](docs/thingsboard.md). Para testar sem a placa:
 `TB_TOKEN=<token> ./scripts/testar_sem_esp32.sh`.
 
 > Linux: se o Node-RED não conseguir gravar em `nodered/data`, rode `sudo chown -R 1000:1000 nodered/data`.
@@ -89,7 +97,8 @@ dashboard (ou importe os arquivos da pasta `thingsboard/`). Para testar sem a pl
 
 1. Arduino IDE 2 com o pacote **esp32 by Espressif** (2.x ou 3.x).
 2. Bibliotecas (Library Manager): **PubSubClient** (Nick O'Leary) e **ArduinoJson** 7.x.
-3. Copie `secrets_example.h` para `secrets.h` e preencha Wi-Fi, IP do notebook no hotspot e token do device.
+3. Preencha o Wi-Fi no `secrets.h` (o script acima já cria o arquivo e grava IP e token; sem o script, copie
+   `secrets_example.h` para `secrets.h` e preencha tudo à mão).
 4. Placa **ESP32 Dev Module**, **Tools → Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)** (Wi-Fi + BLE não cabem no esquema padrão).
 5. Grave e abra o Monitor Serial em 115200. Os comandos BLE também funcionam pelo Serial.
 
