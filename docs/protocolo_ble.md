@@ -17,7 +17,7 @@
 | `MODO PISCANTE` | Amarelo piscante permanente (manutenção) | `OK MODO=PISCANTE` |
 | `MODO MANUAL` | Técnico controla a fase; vai para o vermelho passando pelo amarelo | `OK MODO=MANUAL` |
 | `FASE VERDE` / `FASE VERMELHO` | Troca a fase (só no modo MANUAL; verde → vermelho passa pelo amarelo) | `OK FASE=VERDE` |
-| `EMERG` | Prioridade para ambulância: fecha a via por 20 s | `OK EMERGENCIA 20s` |
+| `EMERG` | Prioridade para ambulância (saída ou entrada do hospital): fecha a via por 20 s | `OK EMERGENCIA 20s` |
 | `VERDE n` | Fixa o tempo mínimo de verde em n segundos (10 a 60), ignorando o potenciômetro | `OK VERDE=25s` |
 | `VERDE POT` | Volta a usar o potenciômetro | `OK VERDE=POT (32s)` |
 

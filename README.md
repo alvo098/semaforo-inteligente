@@ -1,12 +1,17 @@
-# Semáforo Inteligente com Botão de Pedestre e Detecção de Falha
+# Semáforo Inteligente com Prioridade para Ambulâncias em Frente a Hospital
 
 **Grupo 01:** Álvaro e Igor
 **Disciplina:** Sistemas Embarcados e Prototipação — Prof. Emmanuel Andrade — POLI/UPE (2026)
 
-Semáforo para o órgão de trânsito (ex.: CTTU) e para os pedestres, feito com ESP32. Ele abre a travessia
-só quando o pedestre pede, fica no amarelo piscante à noite, dá prioridade para ambulância e avisa a
-central quando a lâmpada vermelha queima. O técnico configura no local pelo Bluetooth; a central acompanha
-pelo ThingsBoard, e o histórico fica num banco SQLite gravado pelo Node-RED.
+Semáforo feito com ESP32 para a via **em frente a um hospital**. Quando uma ambulância vai sair ou entrar, o
+botão de emergência na saída de ambulâncias, o celular (Bluetooth) ou a central (dashboard) fecham a via por
+20 s para ela passar. No resto do tempo, o verde fica com os carros e a travessia de pacientes, acompanhantes
+e funcionários abre só quando alguém aperta o botão de pedestre. À noite o semáforo fica no amarelo
+piscante (sem perder a prioridade da ambulância), e a central é avisada quando a lâmpada vermelha queima.
+
+Usuários: o **hospital**, que aciona a prioridade, e o **órgão de trânsito** (ex.: CTTU), que acompanha o
+semáforo pelo ThingsBoard, ajusta tempos e recebe os alarmes. O técnico configura no local pelo Bluetooth, e o
+histórico fica num banco SQLite gravado pelo Node-RED.
 
 - 🎥 Vídeo: **[link do YouTube — preencher]**
 - 📄 Relatório (REPA): pasta [`relatorio/`](relatorio/)
@@ -30,7 +35,7 @@ pelo ThingsBoard, e o histórico fica num banco SQLite gravado pelo Node-RED.
 | LED vermelho | saída digital | 18 | fase vermelha (carros param, pedestre atravessa) |
 | LED verde | saída digital | 19 | fase verde para os carros |
 | Botão de pedestre | entrada digital, interrupção | 4 | pedido de travessia (debounce 50 ms) |
-| Botão de emergência | entrada digital | 23 | ambulância: fecha a via por 20 s |
+| Botão de emergência | entrada digital | 23 | saída de ambulâncias do hospital: fecha a via por 20 s |
 | LED amarelo | saída PWM | 22 | transição e piscante noturno, brilho conforme a luz |
 | LDR + 10 kΩ | entrada analógica | 35 | luz ambiente em %, liga o modo noturno |
 | Potenciômetro 10 kΩ | entrada analógica | 34 | tempo mínimo de verde (10 a 60 s) |
@@ -46,7 +51,9 @@ Esquema de ligação: [`docs/ligacoes.md`](docs/ligacoes.md).
   pedestre é medido e enviado.
 - **Noite:** com luz abaixo de 25 % por 5 s, entra no amarelo piscante (brilho reduzido); volta acima de 35 %.
   À noite o pedido do pedestre é atendido na hora.
-- **Emergência:** botão, comando `EMERG` ou RPC: amarelo (se estava verde) e vermelho por 20 s.
+- **Ambulância (emergência):** botão na saída de ambulâncias, comando `EMERG` ou RPC do dashboard: amarelo
+  (se estava verde) e vermelho por 20 s para a ambulância passar. Se a via já estava fechada, o vermelho é
+  estendido para 20 s. Funciona também no piscante noturno.
 - **Falha:** com o vermelho aceso, tensão fora de 0,6–2,7 V no GPIO 32 indica LED aberto → evento e alarme.
 - **PISCANTE** e **MANUAL:** modos para manutenção, escolhidos por Bluetooth ou pelo dashboard.
 - Sem Wi-Fi, tudo continua funcionando; a reconexão é automática e os eventos ficam numa fila.
@@ -115,7 +122,7 @@ O arquivo fica em `nodered/data/semaforo.db` (fora do git). Consultas prontas pe
 | http://localhost:1880/consultas/travessias_hora | travessias por hora e espera média |
 | http://localhost:1880/consultas/espera_dia | espera do pedestre por dia (média, mín., máx.) |
 | http://localhost:1880/consultas/tempo_reparo | minutos entre cada falha da lâmpada e o reparo |
-| http://localhost:1880/consultas/emergencias_origem | emergências por origem (botão, BLE, RPC) |
+| http://localhost:1880/consultas/emergencias_origem | passagens de ambulância por origem (botão, BLE, RPC) |
 | http://localhost:1880/consultas/luz_hora | luz média por hora e modo noturno |
 | http://localhost:1880/consultas/ultimas_leituras | últimas 20 leituras |
 
