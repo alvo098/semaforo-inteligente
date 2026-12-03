@@ -1,0 +1,20 @@
+# Credenciais (copie secrets_example.h para secrets.h)
+firmware/semaforo_inteligente/secrets.h
+.env
+
+# Dados gerados pelo Node-RED
+nodered/data/*.db
+nodered/data/*.db-journal
+nodered/data/.config*
+nodered/data/.flows*.backup
+nodered/data/flows_cred.json
+nodered/data/node_modules/
+nodered/data/lib/
+nodered/data/package*.json
+nodered/data/settings.js
+
+# Sistema
+.DS_Store
+Thumbs.db
+~$*
+.claude/

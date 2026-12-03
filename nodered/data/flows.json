@@ -1,0 +1,253 @@
+[
+  {
+    "id": "aba_semaforo",
+    "type": "tab",
+    "label": "Semáforo Inteligente",
+    "disabled": false,
+    "info": "Recebe a telemetria do ThingsBoard (nó REST API Call) e grava no SQLite.\nTambém expõe as consultas em GET /consultas/<nome>."
+  },
+  {
+    "id": "db_semaforo",
+    "type": "sqlitedb",
+    "db": "/data/semaforo.db",
+    "mode": "RWC"
+  },
+  {
+    "id": "c_titulo1",
+    "type": "comment",
+    "z": "aba_semaforo",
+    "name": "1) Cria as tabelas na inicialização",
+    "info": "",
+    "x": 190,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "inj_schema",
+    "type": "inject",
+    "z": "aba_semaforo",
+    "name": "criar tabelas",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "1",
+    "topic": "CREATE TABLE IF NOT EXISTS leituras (\n  id               INTEGER PRIMARY KEY AUTOINCREMENT,\n  ts               INTEGER NOT NULL,  \n  dispositivo      TEXT    NOT NULL,  \n  modo             TEXT,              \n  fase             TEXT,              \n  luz_pct          INTEGER,           \n  pot_pct          INTEGER,           \n  tempo_verde_s    INTEGER,           \n  v_vermelho       REAL,              \n  falha_vermelho   INTEGER,           \n  noite            INTEGER,           \n  pedido_pendente  INTEGER,           \n  rssi             INTEGER            \n);\nCREATE TABLE IF NOT EXISTS eventos (\n  id           INTEGER PRIMARY KEY AUTOINCREMENT,\n  ts           INTEGER NOT NULL,  \n  dispositivo  TEXT    NOT NULL,\n  tipo         TEXT    NOT NULL,  \n  valor        REAL,              \n  detalhe      TEXT,              \n  origem       TEXT               \n);\nCREATE INDEX IF NOT EXISTS idx_leituras_ts    ON leituras (ts);\nCREATE INDEX IF NOT EXISTS idx_eventos_tipo_ts ON eventos (tipo, ts);",
+    "x": 150,
+    "y": 80,
+    "wires": [
+      [
+        "sql_schema"
+      ]
+    ]
+  },
+  {
+    "id": "sql_schema",
+    "type": "sqlite",
+    "z": "aba_semaforo",
+    "mydb": "db_semaforo",
+    "sqlquery": "batch",
+    "sql": "",
+    "name": "schema",
+    "x": 350,
+    "y": 80,
+    "wires": [
+      [
+        "dbg_geral"
+      ]
+    ]
+  },
+  {
+    "id": "c_titulo2",
+    "type": "comment",
+    "z": "aba_semaforo",
+    "name": "2) Telemetria vinda do ThingsBoard",
+    "info": "",
+    "x": 190,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "http_tb",
+    "type": "http in",
+    "z": "aba_semaforo",
+    "name": "POST /tb/telemetria",
+    "url": "/tb/telemetria",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 200,
+    "wires": [
+      [
+        "resp_tb",
+        "fn_separar"
+      ]
+    ]
+  },
+  {
+    "id": "resp_tb",
+    "type": "http response",
+    "z": "aba_semaforo",
+    "name": "200 OK",
+    "statusCode": "200",
+    "headers": {},
+    "x": 380,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "fn_separar",
+    "type": "function",
+    "z": "aba_semaforo",
+    "name": "separar leitura / evento",
+    "func": "// Separa a mensagem vinda do ThingsBoard em leitura e/ou evento.\nconst d = msg.payload || {};\nconst ts = Number(d.ts) || Date.now();\nconst disp = d.device || 'Semaforo-Grupo01';\nconst b = v => (v === true || v === 'true' || v === 1) ? 1 : 0;\nlet leitura = null, evento = null;\n\nif (d.fase !== undefined) {\n    leitura = { params: {\n        $ts: ts, $disp: disp, $modo: d.modo ?? null, $fase: d.fase,\n        $luz: d.luz ?? null, $pot: d.pot ?? null, $tv: d.tempoVerde ?? null,\n        $v: d.vVermelho ?? null, $falha: b(d.falhaVermelho), $noite: b(d.noite),\n        $pedido: b(d.pedidoPendente), $rssi: d.rssi ?? null\n    } };\n}\nif (d.evento !== undefined) {\n    evento = { params: {\n        $ts: ts, $disp: disp, $tipo: d.evento, $valor: d.valor ?? null,\n        $detalhe: d.detalhe ?? null, $origem: d.origem ?? null\n    } };\n}\nreturn [leitura, evento];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 220,
+    "wires": [
+      [
+        "sql_leitura"
+      ],
+      [
+        "sql_evento"
+      ]
+    ]
+  },
+  {
+    "id": "sql_leitura",
+    "type": "sqlite",
+    "z": "aba_semaforo",
+    "mydb": "db_semaforo",
+    "sqlquery": "prepared",
+    "sql": "INSERT INTO leituras (ts, dispositivo, modo, fase, luz_pct, pot_pct, tempo_verde_s, v_vermelho, falha_vermelho, noite, pedido_pendente, rssi) VALUES ($ts, $disp, $modo, $fase, $luz, $pot, $tv, $v, $falha, $noite, $pedido, $rssi)",
+    "name": "INSERT leituras",
+    "x": 660,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "sql_evento",
+    "type": "sqlite",
+    "z": "aba_semaforo",
+    "mydb": "db_semaforo",
+    "sqlquery": "prepared",
+    "sql": "INSERT INTO eventos (ts, dispositivo, tipo, valor, detalhe, origem) VALUES ($ts, $disp, $tipo, $valor, $detalhe, $origem)",
+    "name": "INSERT eventos",
+    "x": 660,
+    "y": 260,
+    "wires": [
+      [
+        "dbg_geral"
+      ]
+    ]
+  },
+  {
+    "id": "c_titulo3",
+    "type": "comment",
+    "z": "aba_semaforo",
+    "name": "3) Consultas SQL pela web: GET /consultas/<nome>",
+    "info": "",
+    "x": 230,
+    "y": 320,
+    "wires": []
+  },
+  {
+    "id": "http_consulta",
+    "type": "http in",
+    "z": "aba_semaforo",
+    "name": "GET /consultas/:nome",
+    "url": "/consultas/:nome",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 380,
+    "wires": [
+      [
+        "fn_consulta"
+      ]
+    ]
+  },
+  {
+    "id": "fn_consulta",
+    "type": "function",
+    "z": "aba_semaforo",
+    "name": "escolher consulta",
+    "func": "// Escolhe a consulta SQL pelo nome na URL.\nconst consultas = {\n    \"travessias_hora\": \"SELECT strftime('%Y-%m-%d %H:00', ts / 1000, 'unixepoch', 'localtime') AS hora,\\n       COUNT(*)                                                  AS travessias,\\n       ROUND(AVG(valor), 1)                                      AS espera_media_s\\nFROM eventos\\nWHERE tipo = 'travessia'\\nGROUP BY hora\\nORDER BY hora\",\n    \"espera_dia\": \"SELECT date(ts / 1000, 'unixepoch', 'localtime') AS dia,\\n       COUNT(*)                                  AS travessias,\\n       ROUND(AVG(valor), 1)                      AS espera_media_s,\\n       ROUND(MIN(valor), 1)                      AS espera_min_s,\\n       ROUND(MAX(valor), 1)                      AS espera_max_s\\nFROM eventos\\nWHERE tipo = 'travessia'\\nGROUP BY dia\\nORDER BY dia\",\n    \"tempo_reparo\": \"SELECT datetime(f.ts / 1000, 'unixepoch', 'localtime') AS falha_em,\\n       datetime(r.ts / 1000, 'unixepoch', 'localtime') AS reparo_em,\\n       ROUND((r.ts - f.ts) / 60000.0, 1)               AS minutos_ate_reparo\\nFROM eventos f\\nLEFT JOIN eventos r\\n       ON r.id = (SELECT e.id FROM eventos e\\n                  WHERE e.tipo = 'reparo' AND e.dispositivo = f.dispositivo AND e.ts > f.ts\\n                  ORDER BY e.ts LIMIT 1)\\nWHERE f.tipo = 'falha'\\nORDER BY f.ts\",\n    \"emergencias_origem\": \"SELECT origem, COUNT(*) AS emergencias\\nFROM eventos\\nWHERE tipo = 'emergencia'\\nGROUP BY origem\\nORDER BY emergencias DESC\",\n    \"luz_hora\": \"SELECT strftime('%Y-%m-%d %H:00', ts / 1000, 'unixepoch', 'localtime') AS hora,\\n       ROUND(AVG(luz_pct), 0)                                    AS luz_media_pct,\\n       MAX(noite)                                                AS teve_noite,\\n       COUNT(*)                                                  AS leituras\\nFROM leituras\\nGROUP BY hora\\nORDER BY hora\",\n    \"ultimas_leituras\": \"SELECT datetime(ts / 1000, 'unixepoch', 'localtime') AS quando, modo, fase, luz_pct,\\n       tempo_verde_s, v_vermelho, falha_vermelho\\nFROM leituras\\nORDER BY ts DESC\\nLIMIT 20\"\n};\nconst nome = msg.req.params.nome;\nif (!consultas[nome]) {\n    msg.statusCode = 404;\n    msg.payload = { erro: 'consulta desconhecida', disponiveis: Object.keys(consultas) };\n    return [null, msg];\n}\nmsg.topic = consultas[nome];\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 380,
+    "wires": [
+      [
+        "sql_consulta"
+      ],
+      [
+        "resp_consulta"
+      ]
+    ]
+  },
+  {
+    "id": "sql_consulta",
+    "type": "sqlite",
+    "z": "aba_semaforo",
+    "mydb": "db_semaforo",
+    "sqlquery": "msg.topic",
+    "sql": "",
+    "name": "executar",
+    "x": 590,
+    "y": 360,
+    "wires": [
+      [
+        "resp_consulta"
+      ]
+    ]
+  },
+  {
+    "id": "resp_consulta",
+    "type": "http response",
+    "z": "aba_semaforo",
+    "name": "JSON",
+    "statusCode": "",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "x": 770,
+    "y": 380,
+    "wires": []
+  },
+  {
+    "id": "dbg_geral",
+    "type": "debug",
+    "z": "aba_semaforo",
+    "name": "debug",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 870,
+    "y": 260,
+    "wires": []
+  }
+]

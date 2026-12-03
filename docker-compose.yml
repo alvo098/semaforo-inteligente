@@ -1,0 +1,37 @@
+# ThingsBoard CE (com PostgreSQL embutido e broker MQTT próprio) + Node-RED com SQLite.
+# Uso:  docker compose up -d --build
+#   ThingsBoard: http://localhost:8080   (tenant@thingsboard.org / tenant)
+#   Node-RED:    http://localhost:1880
+# O ESP32 publica em <IP do notebook>:1883 (broker do ThingsBoard). Não há Aedes, então a porta 1883 fica livre.
+
+services:
+  thingsboard:
+    image: thingsboard/tb-postgres:4.2.1.1
+    container_name: tb-semaforo
+    restart: unless-stopped
+    ports:
+      - "8080:9090"   # interface web
+      - "1883:1883"   # MQTT
+    environment:
+      TB_QUEUE_TYPE: in-memory
+      TZ: America/Recife
+    volumes:
+      - tb-data:/data
+      - tb-logs:/var/log/thingsboard
+
+  nodered:
+    build: ./nodered
+    container_name: nodered-semaforo
+    restart: unless-stopped
+    ports:
+      - "1880:1880"
+    environment:
+      TZ: America/Recife
+    volumes:
+      - ./nodered/data:/data   # flows.json versionado + semaforo.db (fora do git)
+    depends_on:
+      - thingsboard
+
+volumes:
+  tb-data:
+  tb-logs:

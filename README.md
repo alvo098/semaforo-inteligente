@@ -1,0 +1,124 @@
+# Semáforo Inteligente com Botão de Pedestre e Detecção de Falha
+
+**Grupo 01:** Álvaro e Igor
+**Disciplina:** Sistemas Embarcados e Prototipação — Prof. Emmanuel Andrade — POLI/UPE (2026)
+
+Semáforo para o órgão de trânsito (ex.: CTTU) e para os pedestres, feito com ESP32. Ele abre a travessia
+só quando o pedestre pede, fica no amarelo piscante à noite, dá prioridade para ambulância e avisa a
+central quando a lâmpada vermelha queima. O técnico configura no local pelo Bluetooth; a central acompanha
+pelo ThingsBoard, e o histórico fica num banco SQLite gravado pelo Node-RED.
+
+- 🎥 Vídeo: **[link do YouTube — preencher]**
+- 📄 Relatório (REPA): **[link do PDF — preencher]**
+
+## Arquitetura
+
+```
+ Celular do técnico ──BLE──┐
+                           ▼
+ Sensores/LEDs ──────── ESP32 ──Wi-Fi (hotspot)── MQTT :1883 ──► ThingsBoard ──► Dashboard
+                                                                     │  alarmes, RPC
+                                                                     ▼ REST (rule chain)
+                                                                  Node-RED ──► SQLite
+                                           (ThingsBoard e Node-RED em Docker no notebook)
+```
+
+## Entradas e saídas
+
+| Componente | Tipo | GPIO | Função |
+|---|---|---|---|
+| LED vermelho | saída digital | 18 | fase vermelha (carros param, pedestre atravessa) |
+| LED verde | saída digital | 19 | fase verde para os carros |
+| Botão de pedestre | entrada digital, interrupção | 4 | pedido de travessia (debounce 50 ms) |
+| Botão de emergência | entrada digital | 23 | ambulância: fecha a via por 20 s |
+| LED amarelo | saída PWM | 22 | transição e piscante noturno, brilho conforme a luz |
+| LDR + 10 kΩ | entrada analógica | 35 | luz ambiente em %, liga o modo noturno |
+| Potenciômetro 10 kΩ | entrada analógica | 34 | tempo mínimo de verde (10 a 60 s) |
+| Tensão no LED vermelho | entrada analógica | 32 | detecta lâmpada queimada |
+
+4 digitais + 4 analógicas. Analógicas no ADC1 (o ADC2 não funciona com o Wi-Fi).
+Esquema de ligação: [`docs/ligacoes.md`](docs/ligacoes.md).
+
+## Funcionamento
+
+- **AUTO:** verde para os carros até alguém apertar o botão de pedestre. O verde dura no mínimo o tempo do
+  potenciômetro; depois vêm 3 s de amarelo e 15 s de vermelho para a travessia. O tempo de espera de cada
+  pedestre é medido e enviado.
+- **Noite:** com luz abaixo de 25 % por 5 s, entra no amarelo piscante (brilho reduzido); volta acima de 35 %.
+  À noite o pedido do pedestre é atendido na hora.
+- **Emergência:** botão, comando `EMERG` ou RPC: amarelo (se estava verde) e vermelho por 20 s.
+- **Falha:** com o vermelho aceso, tensão fora de 0,6–2,7 V no GPIO 32 indica LED aberto → evento e alarme.
+- **PISCANTE** e **MANUAL:** modos para manutenção, escolhidos por Bluetooth ou pelo dashboard.
+- Sem Wi-Fi, tudo continua funcionando; a reconexão é automática e os eventos ficam numa fila.
+- Sem `delay()`: tudo por `millis()`, máquina de estados e flags.
+
+Protocolos: [`docs/protocolo_ble.md`](docs/protocolo_ble.md) e [`docs/mqtt.md`](docs/mqtt.md).
+
+## Estrutura
+
+```
+firmware/semaforo_inteligente/   firmware Arduino (.ino) e secrets_example.h
+nodered/                         Dockerfile e data/flows.json (fluxo que grava no SQLite)
+sql/                             schema.sql e consultas.sql
+thingsboard/                     exports do dashboard, perfil (alarmes) e rule chain
+docs/                            ligações, protocolos, configuração do ThingsBoard, roteiro do vídeo
+scripts/testar_sem_esp32.sh      envia telemetria falsa para testar a plataforma
+docker-compose.yml               ThingsBoard + Node-RED
+```
+
+## Como reproduzir
+
+### 1. Plataforma (notebook)
+
+Requisitos: Docker Desktop (ou Docker Engine) com pelo menos 4 GB de RAM livres.
+
+```bash
+docker compose up -d --build
+```
+
+- ThingsBoard: http://localhost:8080 — `tenant@thingsboard.org` / `tenant` (a 1ª subida demora alguns minutos)
+- Node-RED: http://localhost:1880 — o fluxo e as tabelas já vêm prontos
+
+Siga [`docs/thingsboard.md`](docs/thingsboard.md) para criar o device, os alarmes, o repasse ao Node-RED e o
+dashboard (ou importe os arquivos da pasta `thingsboard/`). Para testar sem a placa:
+`TB_TOKEN=<token> ./scripts/testar_sem_esp32.sh`.
+
+> Linux: se o Node-RED não conseguir gravar em `nodered/data`, rode `sudo chown -R 1000:1000 nodered/data`.
+
+### 2. Firmware
+
+1. Arduino IDE 2 com o pacote **esp32 by Espressif** (2.x ou 3.x).
+2. Bibliotecas (Library Manager): **PubSubClient** (Nick O'Leary) e **ArduinoJson** 7.x.
+3. Copie `secrets_example.h` para `secrets.h` e preencha Wi-Fi, IP do notebook no hotspot e token do device.
+4. Placa **ESP32 Dev Module**, **Tools → Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)** (Wi-Fi + BLE não cabem no esquema padrão).
+5. Grave e abra o Monitor Serial em 115200. Os comandos BLE também funcionam pelo Serial.
+
+### 3. Celular
+
+Conecte ao **ESP32-Grupo01** com o *Serial Bluetooth Terminal* (Android) ou *nRF Connect* e envie `AJUDA`.
+
+### 4. Banco de dados
+
+O arquivo fica em `nodered/data/semaforo.db` (fora do git). Consultas prontas pelo navegador:
+
+| URL | Consulta |
+|---|---|
+| http://localhost:1880/consultas/travessias_hora | travessias por hora e espera média |
+| http://localhost:1880/consultas/espera_dia | espera do pedestre por dia (média, mín., máx.) |
+| http://localhost:1880/consultas/tempo_reparo | minutos entre cada falha da lâmpada e o reparo |
+| http://localhost:1880/consultas/emergencias_origem | emergências por origem (botão, BLE, RPC) |
+| http://localhost:1880/consultas/luz_hora | luz média por hora e modo noturno |
+| http://localhost:1880/consultas/ultimas_leituras | últimas 20 leituras |
+
+O SQL está em [`sql/consultas.sql`](sql/consultas.sql) e o modelo em [`sql/schema.sql`](sql/schema.sql).
+
+## Credenciais
+
+`secrets.h` está no `.gitignore`. O repositório só tem `secrets_example.h`, sem valores reais.
+Antes do primeiro commit, confira com `git status` que `secrets.h` não aparece.
+
+## Reaproveitamento
+
+Partimos do firmware da atividade anterior (ESP32_BLE_IO.ino): serviço BLE Nordic UART, interrupção com
+debounce e estrutura sem `delay()`. Wi-Fi, MQTT, RPC, máquina de estados do semáforo, detecção de falha,
+fluxo do Node-RED e consultas foram feitos para este projeto.
