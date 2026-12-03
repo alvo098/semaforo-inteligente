@@ -9,7 +9,7 @@ central quando a lâmpada vermelha queima. O técnico configura no local pelo Bl
 pelo ThingsBoard, e o histórico fica num banco SQLite gravado pelo Node-RED.
 
 - 🎥 Vídeo: **[link do YouTube — preencher]**
-- 📄 Relatório (REPA): **[link do PDF — preencher]**
+- 📄 Relatório (REPA): pasta [`relatorio/`](relatorio/)
 
 ## Arquitetura
 
