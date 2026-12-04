@@ -13,8 +13,8 @@ Usuários: o **hospital**, que aciona a prioridade, e o **órgão de trânsito**
 semáforo pelo ThingsBoard, ajusta tempos e recebe os alarmes. O técnico configura no local pelo Bluetooth, e o
 histórico fica num banco SQLite gravado pelo Node-RED.
 
-- 🎥 Vídeo: **[link do YouTube — preencher]**
-- 📄 Relatório (REPA): pasta [`relatorio/`](relatorio/)
+- 🎥 Vídeo: https://youtu.be/QNM5jEw5u28
+- 📄 Relatório (REPA): [PDF](relatorio/Relatorio_REPA_Semaforo_Inteligente.pdf) · [DOCX](relatorio/Relatorio_REPA_Semaforo_Inteligente.docx)
 
 ## Arquitetura
 
